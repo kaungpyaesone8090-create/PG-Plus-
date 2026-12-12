@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CallMerge
 import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FileDownload
@@ -55,6 +56,7 @@ import com.pgrecap.app.audio.rememberAudioPlayer
 import com.pgrecap.app.data.remote.BurmeseVoices
 import com.pgrecap.app.data.subtitle.SrtFormat
 import com.pgrecap.app.data.subtitle.SubtitleCue
+import com.pgrecap.app.data.subtitle.SubtitleFormat
 import com.pgrecap.app.di.appContainer
 import com.pgrecap.app.ui.components.AudioPlayerBar
 import com.pgrecap.app.ui.components.BackendNotice
@@ -100,10 +102,28 @@ fun SubtitleEditorScreen(projectId: String, onBack: () -> Unit) {
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importSrt(context.contentResolver, uri)
     }
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/x-subrip")
-    ) { uri ->
-        if (uri != null) vm.exportSrt(context.contentResolver, uri)
+    // CreateDocument fixes its mime type at construction, so each format gets a launcher.
+    var exportFormat by remember { mutableStateOf<SubtitleFormat?>(null) }
+    var showExportChooser by remember { mutableStateOf(false) }
+    val srtLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(SubtitleFormat.SRT.mimeType)
+    ) { uri -> if (uri != null) vm.exportAs(context.contentResolver, uri, SubtitleFormat.SRT) }
+    val vttLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(SubtitleFormat.VTT.mimeType)
+    ) { uri -> if (uri != null) vm.exportAs(context.contentResolver, uri, SubtitleFormat.VTT) }
+    val txtLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(SubtitleFormat.TXT.mimeType)
+    ) { uri -> if (uri != null) vm.exportAs(context.contentResolver, uri, SubtitleFormat.TXT) }
+
+    LaunchedEffect(exportFormat) {
+        val format = exportFormat ?: return@LaunchedEffect
+        val name = format.fileName("subtitles_my")
+        when (format) {
+            SubtitleFormat.SRT -> srtLauncher.launch(name)
+            SubtitleFormat.VTT -> vttLauncher.launch(name)
+            SubtitleFormat.TXT -> txtLauncher.launch(name)
+        }
+        exportFormat = null
     }
 
     PgScaffold(
@@ -114,8 +134,8 @@ fun SubtitleEditorScreen(projectId: String, onBack: () -> Unit) {
             IconButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
                 Icon(Icons.Filled.FileUpload, contentDescription = "Import .srt")
             }
-            IconButton(onClick = { exportLauncher.launch("subtitles_my.srt") }, enabled = cues.isNotEmpty()) {
-                Icon(Icons.Filled.FileDownload, contentDescription = "Export .srt")
+            IconButton(onClick = { showExportChooser = true }, enabled = cues.isNotEmpty()) {
+                Icon(Icons.Filled.FileDownload, contentDescription = "Export subtitles")
             }
         },
         floatingActionButton = {
@@ -212,6 +232,26 @@ fun SubtitleEditorScreen(projectId: String, onBack: () -> Unit) {
         }
     }
 
+    if (showExportChooser) {
+        AlertDialog(
+            onDismissRequest = { showExportChooser = false },
+            title = { Text("Export subtitles as") },
+            text = {
+                Column {
+                    SubtitleFormat.entries.forEach { format ->
+                        TextButton(
+                            onClick = { showExportChooser = false; exportFormat = format },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(format.label, modifier = Modifier.fillMaxWidth()) }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showExportChooser = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     editing?.let { cue ->
         CueEditDialog(
             cue = cue,
@@ -235,6 +275,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedCues(
             onEdit = { onEdit(cue) },
             onToggleVoice = { vm.toggleVoice(cue.id) },
             onSplit = { vm.split(cue.id) },
+            onMerge = { vm.mergeWithNext(cue.id) },
             onDelete = { vm.delete(cue.id) }
         )
     }
@@ -247,6 +288,7 @@ private fun CueRow(
     onEdit: () -> Unit,
     onToggleVoice: () -> Unit,
     onSplit: () -> Unit,
+    onMerge: () -> Unit,
     onDelete: () -> Unit
 ) {
     val effectiveVoice = cue.voiceId ?: fallbackVoice
@@ -261,6 +303,9 @@ private fun CueRow(
             )
             IconButton(onClick = onSplit, modifier = Modifier.size(36.dp)) {
                 Icon(Icons.Filled.CallSplit, contentDescription = "Split", tint = PgMuted)
+            }
+            IconButton(onClick = onMerge, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Filled.CallMerge, contentDescription = "Merge with next", tint = PgMuted)
             }
             IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
                 Icon(Icons.Filled.DeleteOutline, contentDescription = "Delete", tint = PgMuted)

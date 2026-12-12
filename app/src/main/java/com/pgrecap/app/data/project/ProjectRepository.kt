@@ -52,6 +52,14 @@ class ProjectRepository(context: Context, private val json: Json) {
         writeLocked(updated)
     }
 
+    /** Renames a project. A blank title is ignored, so a project never loses its name. */
+    suspend fun rename(id: String, title: String) = mutex.withLock {
+        ensureLoadedLocked()
+        val clean = title.trim()
+        if (clean.isEmpty()) return@withLock
+        writeLocked(_projects.value.map { if (it.id == id) it.copy(title = clean) else it })
+    }
+
     suspend fun delete(id: String) = mutex.withLock {
         ensureLoadedLocked()
         writeLocked(_projects.value.filterNot { it.id == id })

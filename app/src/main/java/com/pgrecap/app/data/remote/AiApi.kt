@@ -8,6 +8,7 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Query
 import retrofit2.http.Streaming
 import retrofit2.http.Url
 
@@ -19,6 +20,9 @@ interface AiApi {
 
     @POST("v1/translate")
     suspend fun translate(@Body body: TranslateRequest): TranslateResponse
+
+    @GET("v1/youtube/info")
+    suspend fun youtubeInfo(@Query("url") url: String): YouTubeInfo
 
     @GET("v1/voices")
     suspend fun voices(): VoicesResponse

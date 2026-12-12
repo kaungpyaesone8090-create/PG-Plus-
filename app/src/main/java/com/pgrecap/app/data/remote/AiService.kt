@@ -18,6 +18,9 @@ interface AiService {
     suspend fun health(): AiResult<ServerHealth>
     suspend fun translate(request: TranslateRequest): AiResult<TranslateResponse>
     suspend fun voices(): AiResult<List<VoiceDto>>
+
+    /** Public details for a pasted YouTube link. Reads only; never downloads the video. */
+    suspend fun youtubeInfo(url: String): AiResult<YouTubeInfo>
     suspend fun synthesize(request: TtsRequest): AiResult<JobStatus>
 
     /** Male and female voices taking turns in one audio file. */
@@ -75,6 +78,7 @@ class NotConnectedAiService(
     override suspend fun health() = fail()
     override suspend fun translate(request: TranslateRequest) = fail()
     override suspend fun voices() = fail()
+    override suspend fun youtubeInfo(url: String) = fail()
     override suspend fun synthesize(request: TtsRequest) = fail()
     override suspend fun dialogue(request: DialogueRequest) = fail()
     override suspend fun transcribe(request: TranscribeRequest) = fail()

@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -27,6 +32,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.pgrecap.app.ui.autosubs.AutoSubtitlesScreen
+import com.pgrecap.app.ui.editor.VideoEditorScreen
 import com.pgrecap.app.ui.home.HomeScreen
 import com.pgrecap.app.ui.project.ProjectScreen
 import com.pgrecap.app.ui.settings.SettingsScreen
@@ -41,12 +48,15 @@ import com.pgrecap.app.ui.voice.VoiceScreen
 
 object Routes {
     const val HOME = "home"
-    const val TOOLS = "tools"
-    const val SETTINGS = "settings"
-    const val PROJECT = "project/{projectId}"
-    const val SUBTITLES = "subtitles/{projectId}"
+    const val AUTO_SUBS = "autosubs"
     const val TRANSLATE = "translate"
     const val VOICE = "voice"
+    const val EDITOR = "editor"
+    const val PROJECTS = "projects"
+    const val SETTINGS = "settings"
+    const val TOOLS = "tools"
+    const val PROJECT = "project/{projectId}"
+    const val SUBTITLES = "subtitles/{projectId}"
 
     fun project(id: String) = "project/$id"
     fun subtitles(id: String) = "subtitles/$id"
@@ -54,9 +64,14 @@ object Routes {
 
 private data class TopLevel(val route: String, val label: String, val icon: ImageVector)
 
+// The seven sections the specification asks for.
 private val topLevel = listOf(
     TopLevel(Routes.HOME, "Home", Icons.Filled.Home),
-    TopLevel(Routes.TOOLS, "AI Tools", Icons.Filled.AutoAwesome),
+    TopLevel(Routes.AUTO_SUBS, "Subtitles", Icons.Filled.ClosedCaption),
+    TopLevel(Routes.TRANSLATE, "Translate", Icons.Filled.Translate),
+    TopLevel(Routes.VOICE, "Voice", Icons.Filled.RecordVoiceOver),
+    TopLevel(Routes.EDITOR, "Editor", Icons.Filled.Movie),
+    TopLevel(Routes.PROJECTS, "Projects", Icons.Filled.VideoLibrary),
     TopLevel(Routes.SETTINGS, "Settings", Icons.Filled.Settings)
 )
 
@@ -146,12 +161,18 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                     onBack = { navController.popBackStack() }
                 )
             }
-            composable(Routes.TRANSLATE) {
-                TranslateScreen(onBack = { navController.popBackStack() })
+            composable(Routes.AUTO_SUBS) {
+                AutoSubtitlesScreen(onOpenProject = { navController.navigate(Routes.project(it)) })
             }
-            composable(Routes.VOICE) {
-                VoiceScreen(onBack = { navController.popBackStack() })
+            composable(Routes.PROJECTS) {
+                HomeScreen(onOpenProject = { navController.navigate(Routes.project(it)) })
             }
+            composable(Routes.EDITOR) {
+                VideoEditorScreen(onOpenProject = { navController.navigate(Routes.project(it)) })
+            }
+            // Reached as a tab, so no back arrow; the project screen passes one.
+            composable(Routes.TRANSLATE) { TranslateScreen(onBack = null) }
+            composable(Routes.VOICE) { VoiceScreen(onBack = null) }
         }
     }
 }

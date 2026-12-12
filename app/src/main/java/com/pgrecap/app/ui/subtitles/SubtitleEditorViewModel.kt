@@ -14,6 +14,8 @@ import com.pgrecap.app.data.remote.awaitJob
 import com.pgrecap.app.data.remote.TranslateRequest
 import com.pgrecap.app.data.subtitle.SrtFormat
 import com.pgrecap.app.data.subtitle.SubtitleCue
+import com.pgrecap.app.data.subtitle.SubtitleFormat
+import com.pgrecap.app.data.subtitle.SubtitleWriter
 import com.pgrecap.app.data.subtitle.SubtitleRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -108,19 +110,41 @@ class SubtitleEditorViewModel(
         }
     }
 
-    fun exportSrt(resolver: ContentResolver, uri: Uri) {
+    fun exportAs(resolver: ContentResolver, uri: Uri, format: SubtitleFormat) {
         viewModelScope.launch {
             try {
-                val content = SrtFormat.format(_cues.value)
+                val content = SubtitleWriter.write(_cues.value, format)
                 withContext(Dispatchers.IO) {
                     resolver.openOutputStream(uri, "wt")?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
                         ?: throw IllegalStateException("File could not be created")
                 }
-                _messages.emit("Exported ${_cues.value.size} lines as .srt")
+                _messages.emit("Exported ${_cues.value.size} lines as .${format.extension}")
             } catch (e: Exception) {
                 _messages.emit("Export failed: ${e.message}")
             }
         }
+    }
+
+    /**
+     * Joins a line with the one after it: the text runs together and the timing
+     * spans both. Does nothing on the last line.
+     */
+    fun mergeWithNext(id: Long) {
+        val ordered = _cues.value.sortedBy { it.startMs }
+        val index = ordered.indexOfFirst { it.id == id }
+        if (index < 0 || index == ordered.lastIndex) {
+            viewModelScope.launch { _messages.emit("There is no line after this one to merge into.") }
+            return
+        }
+        val first = ordered[index]
+        val second = ordered[index + 1]
+        val joined = first.copy(
+            endMs = maxOf(first.endMs, second.endMs),
+            text = listOf(first.text.trim(), second.text.trim())
+                .filter { it.isNotEmpty() }
+                .joinToString(" ")
+        )
+        update(ordered.filterNot { it.id == first.id || it.id == second.id } + joined)
     }
 
     /** Switches one line between the male and the female voice. */

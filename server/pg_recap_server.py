@@ -22,6 +22,7 @@ import re
 import shutil
 import threading
 import time
+import urllib.parse
 import traceback
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -30,7 +31,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import providers
+import youtube_info
 from providers import ProviderError
+from youtube_info import YouTubeError
 
 VERSION = "0.1.0"
 MAX_JSON_BYTES = 2 * 1024 * 1024
@@ -363,7 +366,7 @@ class Handler(BaseHTTPRequestHandler):
                 "status": "ok",
                 "version": VERSION,
                 "mode": self.engine.provider.name,
-                "capabilities": self.engine.provider.capabilities(),
+                "capabilities": self.engine.provider.capabilities() + ["youtube-info"],
             })
 
         if not self._authorized():
@@ -371,6 +374,9 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/v1/voices":
             return self._send(HTTPStatus.OK, {"voices": providers.BURMESE_VOICES})
+
+        if path == "/v1/youtube/info":
+            return self._youtube_info()
 
         m = JOB_RE.match(path)
         if m:
@@ -384,6 +390,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_file(m.group(1))
 
         self._error(HTTPStatus.NOT_FOUND, f"Unknown path {path}")
+
+    def _youtube_info(self) -> None:
+        """Public details for a pasted YouTube link. Reads only, never downloads."""
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        url = (query.get("url") or query.get("v") or [""])[0]
+        if not url.strip():
+            return self._error(HTTPStatus.BAD_REQUEST, "Pass the link as ?url=...")
+        try:
+            return self._send(HTTPStatus.OK, youtube_info.lookup(url))
+        except YouTubeError as e:
+            return self._error(HTTPStatus.BAD_GATEWAY, str(e))
 
     def _send_file(self, name: str) -> None:
         target = (self.store.results_dir / name).resolve()

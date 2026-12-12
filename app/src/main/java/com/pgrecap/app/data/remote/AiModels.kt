@@ -105,3 +105,21 @@ object BurmeseVoices {
         return if (maleTurn) MALE else FEMALE
     }
 }
+
+/* --- Public YouTube details: GET /v1/youtube/info?url=... --- */
+
+@Serializable
+data class YouTubeInfo(
+    val videoId: String,
+    val watchUrl: String,
+    val title: String? = null,
+    val author: String? = null,
+    val thumbnailUrl: String? = null,
+    val durationMs: Long? = null,
+    val language: String? = null,
+    /** Whether YouTube reports captions on the video. Downloading them still needs permission. */
+    val captionsAvailable: Boolean? = null,
+    val captionsNote: String? = null,
+    val note: String? = null,
+    val source: List<String> = emptyList()
+)

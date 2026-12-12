@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DriveFileRenameOutline
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.AlertDialog
@@ -25,6 +26,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -75,6 +77,7 @@ fun HomeScreen(onOpenProject: (String) -> Unit) {
     val importState by vm.importState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pendingDelete by remember { mutableStateOf<VideoProject?>(null) }
+    var pendingRename by remember { mutableStateOf<VideoProject?>(null) }
 
     // OpenDocument gives a URI we can keep access to across restarts,
     // so the 2-hour video never needs to be copied into the app.
@@ -164,10 +167,35 @@ fun HomeScreen(onOpenProject: (String) -> Unit) {
                 ProjectRow(
                     project = project,
                     onClick = { onOpenProject(project.id) },
+                    onRename = { pendingRename = project },
                     onDelete = { pendingDelete = project }
                 )
             }
         }
+    }
+
+    pendingRename?.let { project ->
+        var newTitle by remember(project.id) { mutableStateOf(project.title) }
+        AlertDialog(
+            onDismissRequest = { pendingRename = null },
+            title = { Text("Rename project") },
+            text = {
+                OutlinedTextField(
+                    value = newTitle,
+                    onValueChange = { newTitle = it },
+                    label = { Text("Project name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newTitle.isNotBlank(),
+                    onClick = { vm.rename(project, newTitle); pendingRename = null }
+                ) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { pendingRename = null }) { Text("Cancel") } }
+        )
     }
 
     pendingDelete?.let { project ->
@@ -184,7 +212,12 @@ fun HomeScreen(onOpenProject: (String) -> Unit) {
 }
 
 @Composable
-private fun ProjectRow(project: VideoProject, onClick: () -> Unit, onDelete: () -> Unit) {
+private fun ProjectRow(
+    project: VideoProject,
+    onClick: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit
+) {
     GlowCard(modifier = Modifier.fillMaxWidth(), glow = false, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Movie, contentDescription = null, tint = PgPurpleBright)
@@ -202,6 +235,9 @@ private fun ProjectRow(project: VideoProject, onClick: () -> Unit, onDelete: () 
                     style = MaterialTheme.typography.bodySmall,
                     color = PgMuted
                 )
+            }
+            IconButton(onClick = onRename) {
+                Icon(Icons.Filled.DriveFileRenameOutline, contentDescription = "Rename", tint = PgMuted)
             }
             IconButton(onClick = onDelete) {
                 Icon(Icons.Filled.DeleteOutline, contentDescription = "Delete", tint = PgMuted)

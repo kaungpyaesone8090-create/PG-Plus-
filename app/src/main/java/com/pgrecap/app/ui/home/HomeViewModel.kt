@@ -72,6 +72,10 @@ class HomeViewModel(
         _importState.value = ImportState.Idle
     }
 
+    fun rename(project: VideoProject, title: String) {
+        viewModelScope.launch { projectRepository.rename(project.id, title) }
+    }
+
     fun delete(project: VideoProject) {
         viewModelScope.launch {
             projectRepository.delete(project.id)

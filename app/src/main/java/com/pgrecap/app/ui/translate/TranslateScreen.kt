@@ -104,7 +104,7 @@ class TranslateViewModel(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TranslateScreen(onBack: () -> Unit) {
+fun TranslateScreen(onBack: (() -> Unit)? = null) {
     val container = appContainer()
     val vm: TranslateViewModel = viewModel(
         factory = viewModelFactory {

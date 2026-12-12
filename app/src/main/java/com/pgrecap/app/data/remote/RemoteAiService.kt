@@ -28,6 +28,8 @@ class RemoteAiService private constructor(private val api: AiApi) : AiService {
 
     override suspend fun voices() = call { api.voices().voices }
 
+    override suspend fun youtubeInfo(url: String) = call { api.youtubeInfo(url) }
+
     override suspend fun synthesize(request: TtsRequest) = call { api.tts(request) }
 
     override suspend fun dialogue(request: DialogueRequest) = call { api.dialogue(request) }

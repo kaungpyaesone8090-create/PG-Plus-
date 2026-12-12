@@ -206,7 +206,7 @@ class VoiceViewModel(
 }
 
 @Composable
-fun VoiceScreen(onBack: () -> Unit) {
+fun VoiceScreen(onBack: (() -> Unit)? = null) {
     val container = appContainer()
     val context = LocalContext.current
     val vm: VoiceViewModel = viewModel(
