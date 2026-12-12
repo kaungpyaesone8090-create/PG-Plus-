@@ -21,14 +21,18 @@ import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,35 +51,50 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.pgrecap.app.audio.rememberAudioPlayer
+import com.pgrecap.app.data.remote.BurmeseVoices
 import com.pgrecap.app.data.subtitle.SrtFormat
 import com.pgrecap.app.data.subtitle.SubtitleCue
 import com.pgrecap.app.di.appContainer
+import com.pgrecap.app.ui.components.AudioPlayerBar
 import com.pgrecap.app.ui.components.BackendNotice
 import com.pgrecap.app.ui.components.GlowCard
 import com.pgrecap.app.ui.components.PgScaffold
 import com.pgrecap.app.ui.components.SecondaryButton
+import com.pgrecap.app.ui.components.SectionTitle
+import com.pgrecap.app.ui.components.VoiceToggle
 import com.pgrecap.app.ui.theme.PgMuted
 import com.pgrecap.app.ui.theme.PgPurple
 import com.pgrecap.app.ui.theme.PgPurpleBright
+import com.pgrecap.app.ui.theme.PgSurfaceHigh
 
 @Composable
 fun SubtitleEditorScreen(projectId: String, onBack: () -> Unit) {
     val container = appContainer()
+    val context = LocalContext.current
     val vm: SubtitleEditorViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
-                SubtitleEditorViewModel(projectId, container.subtitleRepository, container.aiServiceProvider)
+                SubtitleEditorViewModel(
+                    projectId,
+                    container.subtitleRepository,
+                    container.aiServiceProvider,
+                    context.cacheDir
+                )
             }
         }
     )
     val cues by vm.cues.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    val progress by vm.progress.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val player = rememberAudioPlayer()
+    val audio by player.state.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<SubtitleCue?>(null) }
 
+    LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(vm) {
-        vm.messages.collect { snackbar.showSnackbar(it) }
+        vm.audioReady.collect { file -> player.load(file, label = "Dialogue voice-over") }
     }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -116,28 +135,70 @@ fun SubtitleEditorScreen(projectId: String, onBack: () -> Unit) {
         ) {
             item {
                 BackendNotice(
-                    "Automatic transcription needs the AI server. You can type, import (.srt) and edit Burmese subtitles now.",
+                    "Translation and voice need the AI server. Typing, importing (.srt), editing and " +
+                        "picking a voice per line all work without it.",
                     Modifier.fillMaxWidth()
                 )
             }
+
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SecondaryButton(
                         text = "AI translate all lines to Burmese",
                         icon = Icons.Filled.Translate,
                         enabled = busy == null && cues.isNotEmpty(),
                         onClick = vm::translateAllToBurmese,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
-                }
-                busy?.let {
-                    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(18.dp), color = PgPurple, strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(it, color = PgMuted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SecondaryButton(
+                            text = "Alternate voices",
+                            icon = Icons.Filled.SwapHoriz,
+                            enabled = busy == null && cues.isNotEmpty(),
+                            onClick = { vm.alternateAllVoices() },
+                            modifier = Modifier.weight(1f)
+                        )
+                        SecondaryButton(
+                            text = "Read aloud",
+                            icon = Icons.Filled.RecordVoiceOver,
+                            enabled = busy == null && cues.isNotEmpty(),
+                            onClick = vm::generateDialogueAudio,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    busy?.let { stage ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(18.dp), color = PgPurple, strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stage, color = PgMuted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (progress > 0f) {
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = PgPurple,
+                                trackColor = PgSurfaceHigh
+                            )
+                        }
                     }
                 }
             }
+
+            if (audio.hasAudio) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SectionTitle("Listen")
+                        AudioPlayerBar(
+                            state = audio,
+                            onTogglePlay = player::togglePlay,
+                            onSeek = player::seekTo,
+                            onSave = { vm.saveAudio(context) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+
             if (cues.isEmpty()) {
                 item {
                     Text(
@@ -147,14 +208,7 @@ fun SubtitleEditorScreen(projectId: String, onBack: () -> Unit) {
                     )
                 }
             }
-            items(cues, key = { it.id }) { cue ->
-                CueRow(
-                    cue = cue,
-                    onEdit = { editing = cue },
-                    onSplit = { vm.split(cue.id) },
-                    onDelete = { vm.delete(cue.id) }
-                )
-            }
+            itemsIndexedCues(cues, vm) { cue -> editing = cue }
         }
     }
 
@@ -167,8 +221,35 @@ fun SubtitleEditorScreen(projectId: String, onBack: () -> Unit) {
     }
 }
 
+/** Keeps the list body readable: one row per cue, with its voice switch. */
+private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedCues(
+    cues: List<SubtitleCue>,
+    vm: SubtitleEditorViewModel,
+    onEdit: (SubtitleCue) -> Unit
+) {
+    items(cues, key = { it.id }) { cue ->
+        val index = cues.indexOfFirst { it.id == cue.id }
+        CueRow(
+            cue = cue,
+            fallbackVoice = BurmeseVoices.alternating(if (index >= 0) index else 0),
+            onEdit = { onEdit(cue) },
+            onToggleVoice = { vm.toggleVoice(cue.id) },
+            onSplit = { vm.split(cue.id) },
+            onDelete = { vm.delete(cue.id) }
+        )
+    }
+}
+
 @Composable
-private fun CueRow(cue: SubtitleCue, onEdit: () -> Unit, onSplit: () -> Unit, onDelete: () -> Unit) {
+private fun CueRow(
+    cue: SubtitleCue,
+    fallbackVoice: String,
+    onEdit: () -> Unit,
+    onToggleVoice: () -> Unit,
+    onSplit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val effectiveVoice = cue.voiceId ?: fallbackVoice
     GlowCard(Modifier.fillMaxWidth(), glow = false, onClick = onEdit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -190,6 +271,21 @@ private fun CueRow(cue: SubtitleCue, onEdit: () -> Unit, onSplit: () -> Unit, on
             style = MaterialTheme.typography.bodyLarge,
             color = if (cue.text.isBlank()) PgMuted else MaterialTheme.colorScheme.onSurface
         )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            VoiceToggle(
+                isFemale = BurmeseVoices.isFemale(effectiveVoice),
+                onToggle = onToggleVoice,
+                modifier = Modifier
+            )
+            Spacer(Modifier.width(8.dp))
+            if (cue.voiceId == null) {
+                Text("auto", style = MaterialTheme.typography.labelSmall, color = PgMuted)
+            }
+            cue.speaker?.let {
+                Spacer(Modifier.width(8.dp))
+                Text("speaker $it", style = MaterialTheme.typography.labelSmall, color = PgMuted)
+            }
+        }
     }
 }
 
@@ -198,6 +294,7 @@ private fun CueEditDialog(cue: SubtitleCue, onDismiss: () -> Unit, onSave: (Subt
     var start by remember { mutableStateOf(SrtFormat.formatTime(cue.startMs)) }
     var end by remember { mutableStateOf(SrtFormat.formatTime(cue.endMs)) }
     var text by remember { mutableStateOf(cue.text) }
+    var female by remember { mutableStateOf(BurmeseVoices.isFemale(cue.voiceId)) }
     val startMs = SrtFormat.parseTime(start)
     val endMs = SrtFormat.parseTime(end)
     val error = when {
@@ -232,6 +329,11 @@ private fun CueEditDialog(cue: SubtitleCue, onDismiss: () -> Unit, onSave: (Subt
                         .fillMaxWidth()
                         .height(140.dp)
                 )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Voice", style = MaterialTheme.typography.labelLarge, color = PgMuted)
+                    Spacer(Modifier.width(12.dp))
+                    VoiceToggle(isFemale = female, onToggle = { female = !female })
+                }
                 if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
             }
         },
@@ -240,7 +342,14 @@ private fun CueEditDialog(cue: SubtitleCue, onDismiss: () -> Unit, onSave: (Subt
                 enabled = error == null,
                 onClick = {
                     if (startMs != null && endMs != null) {
-                        onSave(cue.copy(startMs = startMs, endMs = endMs, text = text.trim()))
+                        onSave(
+                            cue.copy(
+                                startMs = startMs,
+                                endMs = endMs,
+                                text = text.trim(),
+                                voiceId = if (female) BurmeseVoices.FEMALE else BurmeseVoices.MALE
+                            )
+                        )
                     }
                 }
             ) { Text("Save") }

@@ -13,6 +13,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
@@ -29,9 +30,25 @@ class RemoteAiService private constructor(private val api: AiApi) : AiService {
 
     override suspend fun synthesize(request: TtsRequest) = call { api.tts(request) }
 
+    override suspend fun dialogue(request: DialogueRequest) = call { api.dialogue(request) }
+
     override suspend fun transcribe(request: TranscribeRequest) = call { api.transcribe(request) }
 
     override suspend fun job(jobId: String) = call { api.job(jobId) }
+
+    /** Streams a result file to disk, so a long voice-over never sits in memory. */
+    override suspend fun download(url: String, target: File): AiResult<File> = call {
+        val response = api.download(url)
+        if (!response.isSuccessful) throw HttpException(response)
+        val body = response.body() ?: throw IOException("The server sent an empty response.")
+        withContext(Dispatchers.IO) {
+            body.byteStream().use { input ->
+                target.outputStream().use { output -> input.copyTo(output, 64 * 1024) }
+            }
+        }
+        if (target.length() == 0L) throw IOException("The downloaded file is empty.")
+        target
+    }
 
     /**
      * Streams a (possibly 2-hour, multi-GB) video to the server in fixed-size chunks.

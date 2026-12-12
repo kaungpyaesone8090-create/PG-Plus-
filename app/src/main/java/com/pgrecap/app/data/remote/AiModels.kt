@@ -74,3 +74,34 @@ data class UploadSession(
     val nextChunkIndex: Int = 0,
     val completed: Boolean = false
 )
+
+/* --- Alternating male / female voices: POST /v1/tts/dialogue --- */
+
+@Serializable
+data class DialogueLine(
+    val text: String,
+    val voiceId: String? = null
+)
+
+@Serializable
+data class DialogueRequest(
+    val lines: List<DialogueLine>,
+    val gapMs: Int = 250,
+    val startWithFemale: Boolean = false,
+    val speed: Float = 1f,
+    val pitch: Float = 1f
+)
+
+/** The two Burmese neural voices the server offers. */
+object BurmeseVoices {
+    const val MALE = "my-MM-ThihaNeural"
+    const val FEMALE = "my-MM-NilarNeural"
+
+    fun isFemale(voiceId: String?) = voiceId == FEMALE
+
+    /** Male on even lines, female on odd ones (or the other way round). */
+    fun alternating(index: Int, startWithFemale: Boolean = false): String {
+        val maleTurn = if (startWithFemale) index % 2 == 1 else index % 2 == 0
+        return if (maleTurn) MALE else FEMALE
+    }
+}

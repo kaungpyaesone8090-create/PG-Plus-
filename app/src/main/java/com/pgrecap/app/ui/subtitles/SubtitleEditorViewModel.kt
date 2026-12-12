@@ -1,11 +1,16 @@
 package com.pgrecap.app.ui.subtitles
 
 import android.content.ContentResolver
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pgrecap.app.data.remote.AiResult
 import com.pgrecap.app.data.remote.AiServiceProvider
+import com.pgrecap.app.data.remote.BurmeseVoices
+import com.pgrecap.app.data.remote.DialogueLine
+import com.pgrecap.app.data.remote.DialogueRequest
+import com.pgrecap.app.data.remote.awaitJob
 import com.pgrecap.app.data.remote.TranslateRequest
 import com.pgrecap.app.data.subtitle.SrtFormat
 import com.pgrecap.app.data.subtitle.SubtitleCue
@@ -19,11 +24,14 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.pgrecap.app.util.saveToDownloads
+import java.io.File
 
 class SubtitleEditorViewModel(
     private val projectId: String,
     private val repository: SubtitleRepository,
-    private val aiServiceProvider: AiServiceProvider
+    private val aiServiceProvider: AiServiceProvider,
+    private val cacheDir: File
 ) : ViewModel() {
 
     private val _cues = MutableStateFlow<List<SubtitleCue>>(emptyList())
@@ -34,6 +42,15 @@ class SubtitleEditorViewModel(
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    private val _audioReady = MutableSharedFlow<File>(extraBufferCapacity = 2)
+    val audioReady: SharedFlow<File> = _audioReady.asSharedFlow()
+
+    private val _progress = MutableStateFlow(0f)
+    val progress: StateFlow<Float> = _progress.asStateFlow()
+
+    private val _lastAudio = MutableStateFlow<File?>(null)
+    val lastAudio: StateFlow<File?> = _lastAudio.asStateFlow()
 
     init {
         viewModelScope.launch { _cues.value = repository.load(projectId) }
@@ -103,6 +120,98 @@ class SubtitleEditorViewModel(
             } catch (e: Exception) {
                 _messages.emit("Export failed: ${e.message}")
             }
+        }
+    }
+
+    /** Switches one line between the male and the female voice. */
+    fun toggleVoice(id: Long) {
+        val cue = _cues.value.firstOrNull { it.id == id } ?: return
+        val next = if (BurmeseVoices.isFemale(cue.voiceId)) BurmeseVoices.MALE else BurmeseVoices.FEMALE
+        update(_cues.value.map { if (it.id == id) it.copy(voiceId = next) else it })
+    }
+
+    /** Gives the lines alternating voices, so a dialogue reads back as two people. */
+    fun alternateAllVoices(startWithFemale: Boolean = false) {
+        if (_cues.value.isEmpty()) return
+        update(
+            _cues.value.sortedBy { it.startMs }.mapIndexed { index, cue ->
+                cue.copy(voiceId = BurmeseVoices.alternating(index, startWithFemale))
+            }
+        )
+        viewModelScope.launch { _messages.emit("Voices now alternate between male and female.") }
+    }
+
+    /**
+     * Reads every line in its own voice and returns one audio file.
+     * Lines with no voice set keep alternating, so this always produces two speakers.
+     */
+    fun generateDialogueAudio() {
+        if (_busy.value != null) return
+        val source = _cues.value.sortedBy { it.startMs }.filter { it.text.isNotBlank() }
+        viewModelScope.launch {
+            if (source.isEmpty()) {
+                _messages.emit("Add or import subtitles first.")
+                return@launch
+            }
+            _busy.value = "Sending ${source.size} lines to the server…"
+            _progress.value = 0f
+            val service = aiServiceProvider.current()
+            val request = DialogueRequest(
+                lines = source.mapIndexed { index, cue ->
+                    DialogueLine(
+                        text = cue.text,
+                        voiceId = cue.voiceId ?: BurmeseVoices.alternating(index)
+                    )
+                },
+                gapMs = 250
+            )
+            val started = service.dialogue(request)
+            if (started is AiResult.Failure) {
+                _busy.value = null
+                _messages.emit(started.message)
+                return@launch
+            }
+            val job = (started as AiResult.Success).data
+
+            _busy.value = "Reading the lines aloud…"
+            val finished = service.awaitJob(job.jobId) { p -> _progress.value = p }
+            if (finished is AiResult.Failure) {
+                _busy.value = null
+                _messages.emit(finished.message)
+                return@launch
+            }
+            val url = (finished as AiResult.Success).data.resultUrl
+            if (url.isNullOrBlank()) {
+                _busy.value = null
+                _messages.emit("The server finished but sent no audio to download.")
+                return@launch
+            }
+
+            _busy.value = "Downloading the audio…"
+            val target = File(cacheDir, "dialogue_${job.jobId}.mp3")
+            when (val downloaded = service.download(url, target)) {
+                is AiResult.Failure -> {
+                    _busy.value = null
+                    _messages.emit(downloaded.message)
+                }
+                is AiResult.Success -> {
+                    _busy.value = null
+                    _progress.value = 1f
+                    _lastAudio.value = downloaded.data
+                    _audioReady.emit(downloaded.data)
+                }
+            }
+        }
+    }
+
+    fun saveAudio(context: Context) {
+        val file = _lastAudio.value ?: return
+        viewModelScope.launch {
+            val name = "PG-Recap-dialogue-${System.currentTimeMillis()}.mp3"
+            _messages.emit(
+                saveToDownloads(context, file, name, "audio/mpeg")
+                    ?.let { "Saved to Downloads as $name" } ?: "Could not save the file."
+            )
         }
     }
 

@@ -25,12 +25,14 @@ import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -76,6 +78,7 @@ fun ProjectScreen(
     onOpenVoice: () -> Unit
 ) {
     val container = appContainer()
+    val context = LocalContext.current
     val vm: ProjectViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
@@ -83,7 +86,10 @@ fun ProjectScreen(
                     projectId,
                     container.projectRepository,
                     container.settingsRepository,
-                    container.uploadScheduler
+                    container.uploadScheduler,
+                    container.aiServiceProvider,
+                    container.subtitleRepository,
+                    context.cacheDir
                 )
             }
         }
@@ -91,12 +97,21 @@ fun ProjectScreen(
     val project by vm.project.collectAsStateWithLifecycle()
     val serverConfigured by vm.serverConfigured.collectAsStateWithLifecycle()
     val upload by vm.upload.collectAsStateWithLifecycle()
+    val subtitleStage by vm.subtitleStage.collectAsStateWithLifecycle()
+    val subtitleProgress by vm.subtitleProgress.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+
+    LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { vm.startUpload() }
 
-    PgScaffold(title = project?.title ?: "Project", onBack = onBack) { padding ->
+    PgScaffold(
+        title = project?.title ?: "Project",
+        onBack = onBack,
+        snackbarHostState = snackbar
+    ) { padding ->
         val current = project
         if (current == null) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
@@ -148,7 +163,38 @@ fun ProjectScreen(
                         )
                         Text("Uploading… ${(state.progress * 100).toInt()}%", color = PgMuted)
                     }
-                    is UploadUiState.Done -> Text("Uploaded ✓  (upload id: ${state.uploadId})", color = PgSuccess)
+                    is UploadUiState.Done -> {
+                        Text("Uploaded ✓", color = PgSuccess)
+                        Text(
+                            "Now the server can listen to this video's audio and write the subtitles.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = PgMuted
+                        )
+                        GlowButton(
+                            text = if (subtitleStage != null) "Working…" else "Make subtitles from the audio",
+                            icon = Icons.Filled.Subtitles,
+                            enabled = subtitleStage == null && state.uploadId.isNotBlank(),
+                            onClick = { vm.generateSubtitles(state.uploadId) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        subtitleStage?.let { stage ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(
+                                    Modifier.size(18.dp), color = PgPurple, strokeWidth = 2.dp
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(stage, color = PgMuted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (subtitleProgress > 0f) {
+                                LinearProgressIndicator(
+                                    progress = { subtitleProgress },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = PgPurple,
+                                    trackColor = PgSurfaceHigh
+                                )
+                            }
+                        }
+                    }
                     is UploadUiState.Failed -> ErrorNotice(state.message, Modifier.fillMaxWidth())
                 }
                 val busy = upload is UploadUiState.Running || upload is UploadUiState.Waiting
