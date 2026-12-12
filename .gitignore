@@ -12,3 +12,8 @@
 *.aab
 *.keystore
 *.jks
+
+# Python
+__pycache__/
+*.py[cod]
+server/pg-recap-data/
