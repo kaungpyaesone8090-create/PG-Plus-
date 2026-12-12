@@ -88,3 +88,22 @@ download လုပ်ပြီး zip ဖြေပါ → `app-debug.apk` ကိ
 **AI အပိုင်း** — ဘာသာပြန်ခြင်း၊ စာတန်းထိုးအလိုအလျောက်ထုတ်ခြင်း၊ AI အသံထုတ်ခြင်းတို့ဟာ AI server
 ချိတ်ပြီးမှ အလုပ်လုပ်ပါမယ်။ Settings မှာ server URL မထည့်ရသေးခင် "AI server is not connected"
 လို့ ရိုးရိုးသားသား ပြပါမယ်။ Server လုပ်ရမယ့်ပုံစံကို `docs/API.md` မှာ ကြည့်ပါ။
+
+## Run the AI server
+
+[`server/`](server/) holds a working reference server for the AI features:
+Python standard library only, no `pip install`.
+
+```bash
+cd server
+python3 pg_recap_server.py --public-url http://<your-computer-ip>:8080
+```
+
+It starts in **demo mode**, which needs no credentials and lets you test the
+whole app — but it marks its output clearly and never pretends to translate or
+speak. With Azure AI keys (`--mode azure`) it does real Burmese translation,
+transcription and voice, including male and female voices taking turns. See
+[`server/README.md`](server/README.md).
+
+PG Recap works on videos you own or have permission to use. It has no YouTube
+downloader and no feature for avoiding copyright detection.

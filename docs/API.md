@@ -118,6 +118,62 @@ Long tasks return immediately with a job and the app polls it:
 
 `status` is one of `queued`, `running`, `succeeded`, `failed`.
 
+## Alternating male / female voices
+
+`POST /v1/tts/dialogue`
+
+```json
+{
+  "lines": [
+    { "text": "First speaker says this." },
+    { "text": "Then the other one answers." },
+    { "text": "And the first one replies.", "voiceId": "my-MM-ThihaNeural" }
+  ],
+  "gapMs": 300,
+  "startWithFemale": false,
+  "speed": 1.0,
+  "pitch": 1.0
+}
+```
+
+Returns a **job** whose `resultUrl` is one audio file with the lines read in
+order. A line without a `voiceId` alternates automatically, starting with the
+male voice unless `startWithFemale` is true. At most 400 lines per request.
+
+The two Burmese voices are `my-MM-ThihaNeural` (male) and `my-MM-NilarNeural`
+(female).
+
+## Downloading results
+
+`GET /v1/files/{name}`
+
+Every finished job's `resultUrl` points here. Serve `audio/mpeg` for `.mp3`,
+`application/x-subrip` for `.srt` and JSON for `.json`.
+
+A transcription job writes two files: `<jobId>.srt` and `<jobId>.json`. The JSON
+holds the same lines plus a `speaker` number and a `voiceId` per line, so the
+dialogue endpoint can read each speaker in their own voice:
+
+```json
+{
+  "durationMs": 90000,
+  "cues": [
+    { "startMs": 0, "endMs": 3800, "text": "...", "speaker": 1, "voiceId": "my-MM-ThihaNeural" },
+    { "startMs": 4000, "endMs": 7800, "text": "...", "speaker": 2, "voiceId": "my-MM-NilarNeural" }
+  ]
+}
+```
+
+`POST /v1/transcribe` also accepts `"alternateVoices": true` (the default) to
+fill in those `voiceId` values.
+
+## A server you can run today
+
+[`server/`](../server/) holds a working implementation of everything above:
+Python standard library only, with a demo mode that needs no credentials and an
+Azure mode for real translation, transcription and Burmese speech. See
+[`server/README.md`](../server/README.md).
+
 ## What is wired up in the app today
 
 | Feature | App side | Needs server |
@@ -128,4 +184,5 @@ Long tasks return immediately with a job and the app polls it:
 | Voice list | Done (Voice screen) | `GET /v1/voices` |
 | Start TTS job | Done (Voice screen) | `POST /v1/tts` |
 | Video upload | Done (Project screen, background) | `/v1/uploads/...` |
-| Start transcription, poll jobs, download results, play audio | API client ready, UI to be added once the server exists | `/v1/transcribe`, `/v1/jobs` |
+| Alternating male/female voices | Server done; app UI to be added | `POST /v1/tts/dialogue` |
+| Start transcription, poll jobs, download results, play audio | API client ready, app UI to be added | `/v1/transcribe`, `/v1/jobs`, `/v1/files` |
