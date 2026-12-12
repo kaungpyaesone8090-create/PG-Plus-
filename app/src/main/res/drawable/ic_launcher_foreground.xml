@@ -1,33 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- PG Recap launcher icon: a single capital "P" with a purple glow. -->
+<!-- Launcher icon foreground: a white capital "P", sized to sit inside the
+     safe area that every launcher mask keeps visible. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Outer soft glow -->
-    <path
-        android:pathData="M44,78 L44,30 L57,30 C67,30 73,36 73,44 C73,52 67,58 57,58 L44,58"
-        android:strokeColor="#33A855F7"
-        android:strokeWidth="22"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:fillColor="#00000000" />
-    <!-- Inner glow -->
-    <path
-        android:pathData="M44,78 L44,30 L57,30 C67,30 73,36 73,44 C73,52 67,58 57,58 L44,58"
-        android:strokeColor="#80A855F7"
-        android:strokeWidth="14"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:fillColor="#00000000" />
-    <!-- The letter -->
-    <path
-        android:pathData="M44,78 L44,30 L57,30 C67,30 73,36 73,44 C73,52 67,58 57,58 L44,58"
-        android:strokeColor="#FFF3E8FF"
-        android:strokeWidth="8"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:fillColor="#00000000" />
+    <group android:name="p" android:pivotX="54" android:pivotY="54"
+        android:scaleX="0.85" android:scaleY="0.85"
+        android:translateX="-0.5" android:translateY="-1">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M37,31 L56,31 C64.8,31 72,38.2 72,47 C72,55.8 64.8,63 56,63 L48,63 L48,79 L37,79 Z M48,42 L56,42 C58.8,42 61,44.2 61,47 C61,49.8 58.8,52 56,52 L48,52 Z" />
+    </group>
 </vector>
