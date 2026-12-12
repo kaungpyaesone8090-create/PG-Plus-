@@ -1,0 +1,76 @@
+package com.pgrecap.app.data.remote
+
+import kotlinx.serialization.Serializable
+
+/* Request/response shapes for the PG Recap AI server. See docs/API.md. */
+
+@Serializable
+data class ServerHealth(
+    val status: String,
+    val version: String? = null,
+    val capabilities: List<String> = emptyList()
+)
+
+@Serializable
+data class TranslateRequest(
+    val text: String,
+    val sourceLang: String = "en",
+    val targetLang: String = "my",
+    val style: String = "natural"
+)
+
+@Serializable
+data class TranslateResponse(val translatedText: String)
+
+@Serializable
+data class VoiceDto(
+    val id: String,
+    val name: String,
+    val gender: String? = null,
+    val language: String = "my",
+    val style: String? = null
+)
+
+@Serializable
+data class VoicesResponse(val voices: List<VoiceDto> = emptyList())
+
+@Serializable
+data class TtsRequest(
+    val text: String,
+    val voiceId: String,
+    val speed: Float = 1f,
+    val pitch: Float = 1f,
+    val language: String = "my"
+)
+
+@Serializable
+data class TranscribeRequest(
+    val uploadId: String,
+    val sourceLang: String = "en",
+    val translateTo: String? = "my"
+)
+
+/** Long-running work (transcription, TTS) is returned as a job the app polls. */
+@Serializable
+data class JobStatus(
+    val jobId: String,
+    val status: String,              // queued | running | succeeded | failed
+    val progress: Float = 0f,        // 0.0 .. 1.0
+    val resultUrl: String? = null,
+    val error: String? = null
+)
+
+@Serializable
+data class CreateUploadRequest(
+    val clientKey: String,           // stable per project: lets the server resume uploads
+    val fileName: String,
+    val sizeBytes: Long,
+    val chunkSize: Int
+)
+
+@Serializable
+data class UploadSession(
+    val uploadId: String,
+    val nextChunkIndex: Int = 0,
+    val completed: Boolean = false
+)
