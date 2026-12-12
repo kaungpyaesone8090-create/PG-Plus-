@@ -24,7 +24,14 @@ this repository yet**. Until you add a server URL in Settings, those buttons rep
 
 ## Build the APK
 
-### Option A — GitHub (no Android Studio needed)
+### Fastest — direct download
+
+Open this link on your phone and install:
+**https://github.com/kaungpyaesone8090-create/PG-Plus-/releases/download/apk-latest/PG-Recap-debug.apk**
+
+It is rebuilt automatically on every push to `main` or `pg-recap-mvp`.
+
+### Option A — GitHub Actions artifact (no Android Studio needed)
 
 Every push runs `.github/workflows/android-build.yml`.
 
