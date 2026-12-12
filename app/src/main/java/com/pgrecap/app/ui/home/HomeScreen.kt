@@ -68,6 +68,7 @@ fun HomeScreen(onOpenProject: (String) -> Unit) {
                 HomeViewModel(
                     container.projectRepository,
                     container.subtitleRepository,
+                    container.styleRepository,
                     container.videoMetadataReader
                 )
             }

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pgrecap.app.data.project.ProjectRepository
 import com.pgrecap.app.data.project.VideoProject
+import com.pgrecap.app.data.style.StyleRepository
 import com.pgrecap.app.data.subtitle.SubtitleRepository
 import com.pgrecap.app.data.video.VideoMetadataReader
 import com.pgrecap.app.util.MAX_VIDEO_DURATION_MS
@@ -24,6 +25,7 @@ sealed interface ImportState {
 class HomeViewModel(
     private val projectRepository: ProjectRepository,
     private val subtitleRepository: SubtitleRepository,
+    private val styleRepository: StyleRepository,
     private val metadataReader: VideoMetadataReader
 ) : ViewModel() {
 
@@ -80,6 +82,7 @@ class HomeViewModel(
         viewModelScope.launch {
             projectRepository.delete(project.id)
             subtitleRepository.delete(project.id)
+            styleRepository.delete(project.id)
         }
     }
 }

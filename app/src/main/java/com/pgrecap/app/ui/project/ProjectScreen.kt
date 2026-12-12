@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Translate
@@ -75,6 +76,7 @@ fun ProjectScreen(
     projectId: String,
     onBack: () -> Unit,
     onOpenSubtitles: () -> Unit,
+    onOpenStyle: () -> Unit,
     onOpenTranslate: () -> Unit,
     onOpenVoice: () -> Unit
 ) {
@@ -138,6 +140,12 @@ fun ProjectScreen(
 
             SectionTitle("Edit")
             ActionRow(Icons.Filled.Subtitles, "Burmese subtitles", "Edit, import & export .srt", onOpenSubtitles)
+            ActionRow(
+                Icons.Filled.Crop,
+                "Frame and subtitle style",
+                "Aspect ratio, zoom, background, subtitle look",
+                onOpenStyle
+            )
             ActionRow(Icons.Filled.Translate, "Translate EN → မြန်မာ", "AI translation", onOpenTranslate)
             ActionRow(Icons.Filled.RecordVoiceOver, "Burmese AI voice", "Choose a voice & generate", onOpenVoice)
 

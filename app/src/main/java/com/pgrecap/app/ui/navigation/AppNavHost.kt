@@ -37,6 +37,7 @@ import com.pgrecap.app.ui.editor.VideoEditorScreen
 import com.pgrecap.app.ui.home.HomeScreen
 import com.pgrecap.app.ui.project.ProjectScreen
 import com.pgrecap.app.ui.settings.SettingsScreen
+import com.pgrecap.app.ui.style.StyleEditorScreen
 import com.pgrecap.app.ui.subtitles.SubtitleEditorScreen
 import com.pgrecap.app.ui.theme.PgMuted
 import com.pgrecap.app.ui.theme.PgPurple
@@ -57,9 +58,11 @@ object Routes {
     const val TOOLS = "tools"
     const val PROJECT = "project/{projectId}"
     const val SUBTITLES = "subtitles/{projectId}"
+    const val STYLE = "style/{projectId}"
 
     fun project(id: String) = "project/$id"
     fun subtitles(id: String) = "subtitles/$id"
+    fun style(id: String) = "style/$id"
 }
 
 private data class TopLevel(val route: String, val label: String, val icon: ImageVector)
@@ -148,8 +151,18 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                     projectId = id,
                     onBack = { navController.popBackStack() },
                     onOpenSubtitles = { navController.navigate(Routes.subtitles(id)) },
+                    onOpenStyle = { navController.navigate(Routes.style(id)) },
                     onOpenTranslate = { navController.navigate(Routes.TRANSLATE) },
                     onOpenVoice = { navController.navigate(Routes.VOICE) }
+                )
+            }
+            composable(
+                Routes.STYLE,
+                arguments = listOf(navArgument("projectId") { type = NavType.StringType })
+            ) { entry ->
+                StyleEditorScreen(
+                    projectId = entry.arguments?.getString("projectId").orEmpty(),
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable(

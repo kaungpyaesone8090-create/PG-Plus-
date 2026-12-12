@@ -1,6 +1,7 @@
 package com.pgrecap.app.data.video
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -17,6 +18,28 @@ data class VideoInfo(
 
 /** Reads name, size, duration and resolution without loading the video into memory. */
 class VideoMetadataReader(private val context: Context) {
+
+    /**
+     * One small frame from the video, for the blurred-background preview.
+     * Deliberately tiny: scaling a 40px image back up is a cheap blur that
+     * works on every Android version, unlike Modifier.blur which needs API 31.
+     */
+    suspend fun smallFrame(uri: Uri, atMs: Long = 1_000): Bitmap? = withContext(Dispatchers.IO) {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(context, uri)
+            val full = retriever.getFrameAtTime(atMs * 1000) ?: return@withContext null
+            val width = 40
+            val height = (width * full.height / full.width.toFloat()).toInt().coerceAtLeast(1)
+            Bitmap.createScaledBitmap(full, width, height, true).also {
+                if (it !== full) full.recycle()
+            }
+        } catch (e: Exception) {
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
 
     suspend fun read(uri: Uri): VideoInfo = withContext(Dispatchers.IO) {
         var name = "Video"

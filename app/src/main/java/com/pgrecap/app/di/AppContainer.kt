@@ -7,6 +7,7 @@ import com.pgrecap.app.PGRecapApp
 import com.pgrecap.app.data.project.ProjectRepository
 import com.pgrecap.app.data.remote.AiServiceProvider
 import com.pgrecap.app.data.settings.SettingsRepository
+import com.pgrecap.app.data.style.StyleRepository
 import com.pgrecap.app.data.subtitle.SubtitleRepository
 import com.pgrecap.app.data.video.VideoMetadataReader
 import com.pgrecap.app.work.UploadScheduler
@@ -28,6 +29,7 @@ class AppContainer(context: Context) {
     val settingsRepository = SettingsRepository(appContext)
     val projectRepository = ProjectRepository(appContext, json)
     val subtitleRepository = SubtitleRepository(appContext, json)
+    val styleRepository = StyleRepository(appContext, json)
     val videoMetadataReader = VideoMetadataReader(appContext)
     val aiServiceProvider = AiServiceProvider(settingsRepository, json)
     val uploadScheduler = UploadScheduler(appContext)
